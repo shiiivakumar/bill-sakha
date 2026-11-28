@@ -1,0 +1,340 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bill Sakha: pay your electricity bill by speaking</title>
+<style>
+:root{--ink:#14213D;--amber:#FCA311;--bg:#EAEFF7;--card:#fff;--ok:#1B7F4B;--bad:#B3261E;--mute:#4A5568;color-scheme:light}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:18px/1.45 "Noto Sans Kannada","Nirmala UI",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:480px;margin:0 auto;padding:16px 16px 40px}
+h1{font-size:26px;margin:8px 0 2px;letter-spacing:-.01em}
+.sub{margin:0 0 14px;color:var(--mute);font-size:16px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+.chip{border:2px solid var(--ink);background:#fff;color:var(--ink);border-radius:999px;padding:8px 16px;font:inherit;font-size:16px;cursor:pointer;min-height:44px}
+.chip[aria-pressed=true]{background:var(--ink);color:#fff}
+select{font:inherit;font-size:16px;padding:8px;border:2px solid var(--ink);border-radius:10px;background:#fff;min-height:44px;flex:1;min-width:150px}
+.stage{background:var(--card);border-radius:20px;padding:22px 18px;text-align:center;box-shadow:0 2px 0 rgba(20,33,61,.12)}
+#says{font-size:26px;line-height:1.35;min-height:105px;font-weight:600;margin:0}
+#rom{font-size:16px;color:var(--mute);min-height:24px;margin:4px 0 0}
+#amount{font-size:56px;font-weight:800;margin:8px 0 0;min-height:68px;letter-spacing:-.02em}
+#amount small{display:block;font-size:16px;font-weight:500;color:var(--mute);letter-spacing:0}
+#mic{width:132px;height:132px;border-radius:50%;border:0;background:var(--amber);color:var(--ink);font:700 18px/1.2 inherit;font-family:inherit;cursor:pointer;margin:16px 0 8px;position:relative}
+#mic:focus-visible,.chip:focus-visible,.tap:focus-visible,select:focus-visible,summary:focus-visible,.btn:focus-visible{outline:4px solid var(--ink);outline-offset:3px}
+#mic.on{background:var(--ink);color:#fff}
+#mic.on::after{content:"";position:absolute;inset:-10px;border-radius:50%;border:4px solid var(--amber);animation:p 1.2s ease-out infinite}
+@keyframes p{from{transform:scale(.9);opacity:1}to{transform:scale(1.25);opacity:0}}
+@media (prefers-reduced-motion:reduce){#mic.on::after{animation:none}}
+#live{min-height:28px;color:var(--mute);font-size:17px;margin:0}
+#status{font-size:16px;color:var(--mute);margin:0 0 4px}
+#tap{display:none;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:14px}
+.tap,.btn{font:inherit;font-weight:700;font-size:22px;border-radius:14px;border:3px solid var(--ink);padding:14px 24px;min-height:60px;cursor:pointer;background:#fff;color:var(--ink);text-decoration:none;display:inline-block}
+.tap.pri,.btn.pri{background:var(--ink);color:#fff}
+#help{display:none;margin-top:14px}
+#help .btn{background:var(--bad);border-color:var(--bad);color:#fff}
+#note{display:none;margin:12px 0 0;padding:10px 12px;border-left:6px solid var(--amber);background:#FFF6E0;text-align:left;font-size:15px}
+#receipt{display:none;margin-top:14px;text-align:left;background:#E7F5EC;border:2px solid var(--ok);border-radius:14px;padding:14px;font-size:16px}
+#receipt b{color:var(--ok);font-size:20px}
+#upi{display:none;position:fixed;inset:0;background:rgba(20,33,61,.72);align-items:center;justify-content:center;padding:20px;z-index:5}
+#upi .sheet{background:#fff;border-radius:20px;padding:22px;max-width:360px;width:100%;text-align:center}
+#upi .sheet h2{margin:0 0 4px;font-size:20px}
+#upi .amt{font-size:44px;font-weight:800;margin:6px 0}
+#upi .sheet p{margin:0 0 14px;color:var(--mute);font-size:15px}
+#upi .btn{width:100%;margin-top:8px}
+details{margin-top:16px;background:#fff;border-radius:14px;padding:10px 14px;font-size:15px}
+summary{cursor:pointer;font-weight:700;min-height:32px}
+table{width:100%;border-collapse:collapse;margin:8px 0}
+td{padding:4px 0;border-bottom:1px solid #E2E8F0;vertical-align:top}td:first-child{color:var(--mute);width:42%}
+.sim{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.sim button{font:inherit;font-size:14px;padding:6px 10px;border:1.5px solid var(--ink);border-radius:8px;background:#fff;cursor:pointer;min-height:36px}
+footer{margin-top:14px;font-size:13px;color:var(--mute)}
+</style>
+</head>
+<body>
+<main>
+<h1>Bill Sakha</h1>
+<p class="sub">Pay your electricity bill by speaking. No typing.</p>
+
+<div class="row" role="group" aria-label="Language">
+ <button class="chip" data-l="kn" aria-pressed="true">ಕನ್ನಡ</button>
+ <button class="chip" data-l="en" aria-pressed="false">English</button>
+ <button class="chip" data-l="hi" aria-pressed="false">हिंदी</button>
+</div>
+<div class="row">
+ <label for="user" style="font-size:15px;color:#4A5568">Demo customer</label>
+ <select id="user"></select>
+</div>
+
+<section class="stage" aria-live="polite">
+ <p id="says">Press the mic and say hello.</p>
+ <p id="rom"></p>
+ <p id="amount"></p>
+ <button id="mic" aria-label="Start talking">Press<br>to talk</button>
+ <p id="status">Ready</p>
+ <p id="live"></p>
+ <div id="tap"></div>
+ <div id="help"><a class="btn" href="tel:1912">Call helpline 1912</a></div>
+ <p id="note"></p>
+ <div id="receipt"></div>
+</section>
+
+<details id="dbg">
+ <summary>Judge panel: state, noise test, shortcuts</summary>
+ <table>
+  <tr><td>State</td><td id="d-state">IDLE</td></tr>
+  <tr><td>Last heard</td><td id="d-heard">-</td></tr>
+  <tr><td>Confidence</td><td id="d-conf">-</td></tr>
+  <tr><td>Listening language</td><td id="d-lang">kn-IN</td></tr>
+  <tr><td>Errors this step</td><td id="d-err">0</td></tr>
+  <tr><td>Voice used</td><td id="d-voice">-</td></tr>
+ </table>
+ <div class="sim">
+  <button data-s="bill yeshtu">Say: Bill yeshtu</button>
+  <button data-s="haudu">Say: Haudu</button>
+  <button data-s="illa">Say: Illa</button>
+  <button data-s="naale">Say: Naale</button>
+  <button data-s="banana">Say: unrelated</button>
+  <button id="noise">Simulate noise</button>
+ </div>
+</details>
+<footer>Prototype for a hackathon. Payments and BESCOM data are simulated. Works best in Chrome on Android or desktop.</footer>
+</main>
+
+<div id="upi" role="dialog" aria-modal="true" aria-label="UPI request">
+ <div class="sheet">
+  <h2>UPI request (simulated)</h2>
+  <p>BESCOM electricity</p>
+  <div class="amt" id="upi-amt"></div>
+  <p>In real use, the user enters the UPI PIN on their own phone. Voice never handles the PIN.</p>
+  <button class="btn pri" id="approve">Approve</button>
+  <button class="btn" id="decline">Decline</button>
+ </div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+const LANG={kn:'kn-IN',en:'en-IN',hi:'hi-IN'};
+const MONTH={kn:'ನವೆಂಬರ್',en:'November',hi:'नवंबर'};
+const USERS=[
+ {id:'r',n:{kn:'ರಮೇಶ್',en:'Ramesh',hi:'रमेश'},amt:1284,due:'28 Nov',dd:28,mo:'Nov',fee:0},
+ {id:'l',n:{kn:'ಲಕ್ಷ್ಮಮ್ಮ',en:'Lakshmamma',hi:'लक्ष्मम्मा'},amt:642,due:'5 Dec',dd:5,mo:'Dec',fee:0},
+ {id:'b',n:{kn:'ಬಸವರಾಜ್',en:'Basavaraj',hi:'बसवराज'},amt:2310,due:'25 Nov',dd:25,mo:'Nov',fee:46}
+];
+const T={
+kn:{
+ greet:['ನಮಸ್ಕಾರ, ನಾನು ಬಿಲ್ ಸಖ. ಈ ತಿಂಗಳ ಕರೆಂಟ್ ಬಿಲ್ ನೋಡಬೇಕು ಅಂದರೆ ಹೇಳಿ.','Namaskara, nanu Bill Sakha. Ee tingala current bill nodbeku andre heli.'],
+ read:['{name} ಅವರೇ, ನಿಮ್ಮ ಬಿಲ್ {amt} ರೂಪಾಯಿ. ಕೊನೆಯ ದಿನಾಂಕ {due}. ಪಾವತಿ ಮಾಡಲಾ?','{name} avare, nimma bill {amt} rupayi. Kone dinanka {due}. Pay maadala?'],
+ fee:['ತಡ ಶುಲ್ಕ {fee} ರೂಪಾಯಿ ಸೇರಿದೆ.','Tada shulka {fee} rupayi seride.'],
+ confirm2:['{amt} ರೂಪಾಯಿ ಪಾವತಿ ಮಾಡಲಾ? ಹೌದು ಅಥವಾ ಇಲ್ಲ ಅನ್ನಿ.','{amt} rupayi pay maadala? Haudu athava illa anni.'],
+ upi:['ನಿಮ್ಮ ಫೋನ್‌ನಲ್ಲಿ ಯುಪಿಐ ವಿನಂತಿ ಬರುತ್ತಿದೆ. ಪಿನ್ ಹಾಕಿ ಒಪ್ಪಿಗೆ ಕೊಡಿ.','Nimma phone nalli UPI request bartide. PIN haaki oppige kodi.'],
+ done:['ಪಾವತಿ ಆಯಿತು. ರಸೀದಿ ಎಸ್ಎಂಎಸ್ ಬರುತ್ತದೆ.','Payment aaytu. Receipt SMS barutte.'],
+ more:['ಬೇರೆ ಏನಾದರೂ ಬೇಕಾ?','Bere enadru beka?'],
+ retry:['ಸರಿಯಾಗಿ ಕೇಳಿಸಲಿಲ್ಲ, ಮತ್ತೆ ಹೇಳಿ.','Sariyagi kelisalilla, matte heli.'],
+ remind:['ಸರಿ, ನಾಳೆ ನೆನಪಿಸುತ್ತೇನೆ.','Sari, naale nenapisteeni.'],
+ quiet:['ನಾನು ಕೇಳಿಸಿಕೊಳ್ತಾ ಇದ್ದೀನಿ. ಹೇಳಿ.','Nanu kelisikolta iddini. Heli.'],
+ end:['ಧನ್ಯವಾದ. ಮತ್ತೆ ಬೇಕಾದರೆ ಮೈಕ್ ಒತ್ತಿ.','Dhanyavada. Matte beku andre mic otti.'],
+ help:['ತೊಂದರೆಯಾಯಿತು. 1912 ಗೆ ಕರೆ ಮಾಡಿ.','Tondare aaytu. 1912 ge call maadi.'],
+ lang:['ಸರಿ, ಕನ್ನಡದಲ್ಲಿ ಮಾತಾಡೋಣ.','Sari, Kannadadalli maataadona.']
+},
+en:{
+ greet:'Hello, I am Bill Sakha. Ask me about this month\'s electricity bill.',
+ read:'{name}, your bill is {amt} rupees. Last date {due}. Shall I pay it?',
+ fee:'This includes a late fee of {fee} rupees.',
+ confirm2:'Pay {amt} rupees? Please say yes or no.',
+ upi:'A UPI request is coming to your phone. Enter your PIN to approve.',
+ done:'Payment done. A receipt SMS will arrive.',
+ more:'Anything else?',
+ retry:'I could not hear that clearly. Please say it again.',
+ remind:'Okay, I will remind you tomorrow.',
+ quiet:'I am listening. Please go ahead.',
+ end:'Thank you. Press the mic to start again.',
+ help:'There was a problem. Please call 1912.',
+ lang:'Okay, switching to English.'
+},
+hi:{
+ greet:'नमस्ते, मैं बिल सखा हूँ। इस महीने का बिजली बिल जानना हो तो बोलिए।',
+ read:'{name} जी, आपका बिल {amt} रुपये है। आख़िरी तारीख {due}। भुगतान करूँ?',
+ fee:'इसमें {fee} रुपये लेट फ़ीस शामिल है।',
+ confirm2:'{amt} रुपये का भुगतान करूँ? हाँ या नहीं बोलिए।',
+ upi:'आपके फ़ोन पर यूपीआई रिक्वेस्ट आ रही है। पिन डालकर मंज़ूर करें।',
+ done:'भुगतान हो गया। रसीद एसएमएस से आएगी।',
+ more:'और कुछ चाहिए?',
+ retry:'ठीक से सुनाई नहीं दिया, फिर से बोलिए।',
+ remind:'ठीक है, कल याद दिलाऊँगा।',
+ quiet:'मैं सुन रहा हूँ। बोलिए।',
+ end:'धन्यवाद। दोबारा ज़रूरत हो तो माइक दबाइए।',
+ help:'दिक्कत हुई। 1912 पर कॉल करें।',
+ lang:'ठीक है, हिंदी में बात करते हैं।'
+}};
+const TAPS={
+ kn:{bill:'ಬಿಲ್ ಎಷ್ಟು?',yes:'ಹೌದು',no:'ಇಲ್ಲ'},
+ en:{bill:'Show my bill',yes:'Yes',no:'No'},
+ hi:{bill:'मेरा बिल',yes:'हाँ',no:'नहीं'}
+};
+const BILL=['bill','billu','current','yeshtu','eshtu','amount','balance','pay','payment','electricity','ಬಿಲ್','ಕರೆಂಟ್','ಎಷ್ಟು','बिल','कितना','बिजली'];
+const YES=['haudu','houdu','ha','haan','yes','yeah','ok','okay','maadi','madi','aayitu','sari','ಹೌದು','ಮಾಡಿ','ಸರಿ','हाँ','हां','हा','ठीक','जी'];
+const NO=['illa','beda','no','nahi','nahin','naale','nale','tomorrow','kal','ಇಲ್ಲ','ಬೇಡ','ನಾಳೆ','नहीं','नही','कल'];
+const SW={en:['english','angrezi','ಇಂಗ್ಲಿಷ್','अंग्रेज़ी','अंग्रेजी'],hi:['hindi','ಹಿಂದಿ','हिंदी'],kn:['kannada','ಕನ್ನಡ','कन्नड़']};
+
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+const S={sid:0,state:'IDLE',lang:'kn',user:USERS[0],errs:0,quiet:0,noise:false,rec:null,listenOn:false,timer:null};
+
+function lev(a,b){const m=[];for(let i=0;i<=a.length;i++){m[i]=[i];}for(let j=0;j<=b.length;j++)m[0][j]=j;
+ for(let i=1;i<=a.length;i++)for(let j=1;j<=b.length;j++)m[i][j]=Math.min(m[i-1][j]+1,m[i][j-1]+1,m[i-1][j-1]+(a[i-1]===b[j-1]?0:1));return m[a.length][b.length];}
+const norm=s=>s.toLowerCase().replace(/[.,!?।]/g,' ').replace(/\s+/g,' ').trim();
+function has(t,list){const w=t.split(' ');return list.some(k=>{
+ if(k.length>=3&&t.includes(k))return true;
+ return w.some(x=>x===k||(k.length>=5&&x.length>=5&&lev(x,k)<=1));});}
+
+function setState(s){S.state=s;$('d-state').textContent=s;renderTap();}
+function note(msg){const n=$('note');n.textContent=msg||'';n.style.display=msg?'block':'none';}
+function setMic(on){$('mic').classList.toggle('on',on);$('status').textContent=on?'Listening...':(S.state==='IDLE'||S.state==='END'?'Ready':'Speaking...');}
+function recLang(){return(S.errs>=2&&S.lang!=='en')?'en-IN':LANG[S.lang];}
+
+function pickVoice(L){
+ const vs=speechSynthesis.getVoices();
+ const f=p=>vs.find(v=>v.lang.replace('_','-').toLowerCase().startsWith(p));
+ let v=f(LANG[L].slice(0,2)),native=!!v;
+ if(!v)v=f('en-in')||f('en');
+ return{v,native};
+}
+function say(key,cb,vars={}){
+ const L=S.lang,e=T[L][key],[sc,rom]=Array.isArray(e)?e:[e,e];
+ const u=S.user,V={name:u.n[L],amt:u.amt,due:u.dd+' '+(L==='kn'?MONTH.kn:L==='hi'?MONTH.hi:MONTH.en),fee:u.fee,...vars};
+ const fill=s=>s.replace(/\{(\w+)\}/g,(_,k)=>V[k]);
+ const text=fill(sc),roman=fill(rom),vc=pickVoice(L);
+ const useRom=L==='kn'&&!vc.native;
+ $('says').textContent=text;$('rom').textContent=L==='kn'?roman:'';
+ $('d-voice').textContent=vc.v?vc.v.name+' ('+vc.v.lang+')':'browser default';
+ note(useRom?'No Kannada voice on this device. Speaking Roman Kannada instead.':'');
+ setMic(false);
+ if(!('speechSynthesis' in window)){setTimeout(()=>cb&&cb(),900);return;}
+ speechSynthesis.cancel();
+ const id=++S.sid;let done=false;const fin=()=>{if(done||id!==S.sid)return;done=true;clearTimeout(S.timer);cb&&cb();};
+ const ut=new SpeechSynthesisUtterance(useRom?roman:text);
+ ut.lang=useRom?'en-IN':LANG[L];if(vc.v)ut.voice=vc.v;ut.rate=.9;
+ ut.onend=fin;ut.onerror=fin;
+ S.timer=setTimeout(fin,14000);
+ speechSynthesis.speak(ut);
+}
+
+function listen(){
+ if(!SR){showTapAlways();note('Speech recognition is not supported in this browser. Use Chrome, or tap the buttons.');return;}
+ const r=new SR();S.rec=r;r.lang=recLang();r.interimResults=true;r.maxAlternatives=1;
+ $('d-lang').textContent=r.lang;
+ let got=false;
+ r.onstart=()=>setMic(true);
+ r.onresult=e=>{const res=e.results[e.results.length-1];$('live').textContent=res[0].transcript;
+  if(!res.isFinal)return;got=true;let c=res[0].confidence;
+  if(S.noise){c=.2;S.noise=false;}
+  onHeard(res[0].transcript,c);};
+ r.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed'){got=true;showTapAlways();note('Microphone is blocked. Allow the mic in the address bar, or tap the buttons.');}};
+ r.onend=()=>{setMic(false);if(!got&&S.listenOn)onSilence();};
+ S.listenOn=true;
+ try{r.start();}catch(err){}
+}
+function halt(){S.sid++;stopListen();if('speechSynthesis' in window)speechSynthesis.cancel();}
+function stopListen(){S.listenOn=false;try{S.rec&&S.rec.abort();}catch(e){}setMic(false);}
+
+function onSilence(){
+ S.quiet++;
+ if(S.quiet===1)say('quiet',listen);
+ else{stopListen();setState('END');say('end',()=>{$('status').textContent='Ready';});}
+}
+function fail(){
+ S.errs++;$('d-err').textContent=S.errs;
+ if(S.errs>=3){stopListen();setState('ERROR');$('help').style.display='block';say('help');return;}
+ if(S.errs>=2)showTapAlways();
+ if(S.state==='CONFIRM')say('confirm2',listen);else say('retry',listen);
+}
+function langSwitch(t){for(const k of Object.keys(SW))if(has(t,SW[k]))return k;return null;}
+
+function onHeard(text,conf){
+ $('live').textContent=text;$('d-heard').textContent=text;$('d-conf').textContent=conf==null?'n/a':conf.toFixed(2);
+ S.quiet=0;stopListen();
+ const t=norm(text);
+ if(!t||(conf>0&&conf<.6))return fail();
+ const sw=langSwitch(t);
+ if(sw&&sw!==S.lang){S.lang=sw;syncLang();return say('lang',()=>stateReprompt());}
+ const y=has(t,YES),n=has(t,NO);
+ switch(S.state){
+  case'ASK':
+   if(has(t,BILL))return readBill();
+   return fail();
+  case'CONFIRM':
+   if(y&&!n)return startPay();
+   if(n&&!y){setState('END');return say('remind',()=>{S.errs=0;});}
+   return fail();
+  case'MORE':
+   if(y&&!n){S.errs=0;setState('ASK');$('amount').innerHTML='';return say('greet',listen);}
+   if(n&&!y){setState('END');return say('end');}
+   return fail();
+  default:return;
+ }
+}
+function stateReprompt(){
+ if(S.state==='ASK')say('greet',listen);
+ else if(S.state==='CONFIRM')say('confirm2',listen);
+ else if(S.state==='MORE')say('more',listen);
+}
+function readBill(){
+ S.errs=0;$('d-err').textContent=0;setState('CONFIRM');
+ const u=S.user;
+ $('amount').innerHTML='₹'+u.amt.toLocaleString('en-IN')+'<small>Due '+u.due+(u.fee?' · includes ₹'+u.fee+' late fee':'')+'</small>';
+ say('read',()=>u.fee?say('fee',listen):listen());
+}
+function startPay(){
+ S.errs=0;setState('PAY');$('tap').style.display='none';
+ say('upi');
+ $('upi-amt').textContent='₹'+S.user.amt.toLocaleString('en-IN');
+ $('upi').style.display='flex';$('approve').focus();
+}
+$('approve').onclick=()=>{
+ $('upi').style.display='none';setState('DONE');
+ const rc='BSK'+Math.floor(100000+Math.random()*900000);
+ $('receipt').style.display='block';
+ $('receipt').innerHTML='<b>✔ Paid ₹'+S.user.amt.toLocaleString('en-IN')+'</b><br>Receipt '+rc+'<br>BESCOM (simulated) · '+new Date().toLocaleDateString('en-IN');
+ say('done',()=>{setState('MORE');say('more',listen);});
+};
+$('decline').onclick=()=>{$('upi').style.display='none';setState('END');say('remind');};
+
+function renderTap(){
+ const box=$('tap'),L=TAPS[S.lang];let h='';
+ if(S.state==='ASK')h='<button class="tap pri" data-s="bill">'+L.bill+'</button>';
+ if(S.state==='CONFIRM'||S.state==='MORE')h='<button class="tap pri" data-s="yes">'+L.yes+'</button><button class="tap" data-s="no">'+L.no+'</button>';
+ box.innerHTML=h;
+ box.style.display=(h&&S.tapShow)?'flex':'none';
+}
+function showTapAlways(){S.tapShow=true;renderTap();}
+$('tap').onclick=e=>{const b=e.target.closest('button');if(!b)return;
+ const m={bill:'bill',yes:'haudu',no:'illa'};halt();onHeard(m[b.dataset.s],1);};
+
+function syncLang(){document.querySelectorAll('.chip').forEach(c=>c.setAttribute('aria-pressed',c.dataset.l===S.lang));
+ document.documentElement.lang=S.lang;renderTap();}
+document.querySelectorAll('.chip').forEach(c=>c.onclick=()=>{S.lang=c.dataset.l;syncLang();});
+const sel=$('user');USERS.forEach((u,i)=>{const o=document.createElement('option');o.value=i;o.textContent=u.n.en+' · ₹'+u.amt+' · due '+u.due+(u.fee?' (overdue)':'');sel.appendChild(o);});
+sel.onchange=()=>{S.user=USERS[sel.value];};
+
+function begin(){
+ halt();
+ S.errs=0;S.quiet=0;S.tapShow=false;$('d-err').textContent=0;
+ $('help').style.display='none';$('receipt').style.display='none';$('amount').innerHTML='';$('live').textContent='';
+ setState('ASK');
+ say('greet',listen);
+}
+$('mic').onclick=()=>{
+ if(S.listenOn){stopListen();return;}
+ if(['IDLE','END','ERROR','DONE'].includes(S.state))begin();
+ else listen();
+};
+document.querySelectorAll('.sim button[data-s]').forEach(b=>b.onclick=()=>{
+ if(S.state==='IDLE'||S.state==='END'||S.state==='ERROR'){begin();setTimeout(()=>{halt();onHeard(b.dataset.s,.9);},400);}
+ else{halt();onHeard(b.dataset.s,.9);}
+});
+$('noise').onclick=()=>{S.noise=true;$('noise').textContent='Noise on for next answer';setTimeout(()=>$('noise').textContent='Simulate noise',2500);};
+if('speechSynthesis' in window)speechSynthesis.onvoiceschanged=()=>{};
+if(!SR)note('Speech recognition is not supported in this browser. Open in Chrome, or use the tap buttons.');
+</script>
+</body>
+</html>
